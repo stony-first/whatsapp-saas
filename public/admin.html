@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Entreprises</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --accent: #22c55e;
+      --muted: #94a3b8;
+      --text: #e2e8f0;
+      --border: #1f2937;
+    }
+    body { margin:0; font-family: "Inter", system-ui, -apple-system, sans-serif; background: radial-gradient(circle at 20% 20%, rgba(34,197,94,.15), transparent 25%), var(--bg); color: var(--text); }
+    .page { max-width: 1100px; margin: 32px auto; padding: 0 16px; }
+    h1 { margin: 0 0 12px; font-weight: 800; letter-spacing: -0.02em; }
+    p { color: var(--muted); margin: 0 0 24px; }
+    .grid { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+    label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+    input, textarea, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: #0b1220; color: var(--text); font-size: 14px; }
+    textarea { resize: vertical; min-height: 80px; }
+    button { background: linear-gradient(120deg, #22c55e, #16a34a); border: none; color: #0b1220; padding: 12px 14px; font-weight: 700; border-radius: 12px; cursor: pointer; width: 100%; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 999px; background: rgba(34,197,94,.15); color: #4ade80; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); font-size: 13px; }
+    th { color: var(--muted); font-weight: 600; }
+    .pill { padding: 4px 8px; border-radius: 999px; background: rgba(148,163,184,.15); color: #cbd5e1; font-size: 12px; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
+      <div>
+        <div class="badge">SaaS WhatsApp · Sandbox</div>
+        <h1>Entreprises</h1>
+        <p>Crée des comptes entreprise pour tester le backend (sans connexion WhatsApp réelle).</p>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin-top:0;">Nouvelle entreprise</h3>
+        <form id="form">
+          <label>Nom de l'entreprise</label>
+          <input name="name" placeholder="Ex: Green Burger" required />
+          <label>Type d'activité</label>
+          <input name="businessType" placeholder="Restaurant / Retail / ..." />
+          <label>Numéro WhatsApp (optionnel)</label>
+          <input name="whatsappNumber" placeholder="+226..." />
+          <label>Phone Number ID (optionnel)</label>
+          <input name="phoneNumberId" placeholder="utilisé pour mapper le webhook" />
+          <label>Access Token (optionnel)</label>
+          <textarea name="waAccessToken" placeholder="Token Meta si dispo"></textarea>
+          <button type="submit" id="submit">Créer</button>
+        </form>
+        <div id="status" class="muted" style="margin-top:10px;"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Liste</h3>
+        <div id="list" class="muted">Chargement...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="text/babel">
+    const { useEffect, useState } = React;
+
+    function App() {
+      const [items, setItems] = useState([]);
+      const [loading, setLoading] = useState(false);
+      const [msg, setMsg] = useState("");
+
+      async function load() {
+        const res = await fetch("/api/companies");
+        const data = await res.json();
+        setItems(data.data || []);
+      }
+
+      useEffect(() => { load(); }, []);
+
+      async function onSubmit(e) {
+        e.preventDefault();
+        setLoading(true);
+        setMsg("");
+        const form = new FormData(e.target);
+        const payload = Object.fromEntries(form.entries());
+        try {
+          const res = await fetch("/api/companies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (res.ok) {
+            setMsg("Entreprise créée.");
+            e.target.reset();
+            load();
+          } else {
+            setMsg(data.error || "Erreur");
+          }
+        } catch (err) {
+          setMsg("Erreur réseau");
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      return (
+        <>
+          <div>
+            <h3>Nouvelle entreprise</h3>
+            <form onSubmit={onSubmit}>
+              <label>Nom</label>
+              <input name="name" required />
+              <label>Type</label>
+              <input name="businessType" />
+              <label>WhatsApp</label>
+              <input name="whatsappNumber" placeholder="+226..." />
+              <label>Phone Number ID</label>
+              <input name="phoneNumberId" />
+              <label>Access Token</label>
+              <textarea name="waAccessToken"></textarea>
+              <button disabled={loading}>{loading ? "..." : "Créer"}</button>
+            </form>
+            <div class="muted" style={{marginTop:8}}>{msg}</div>
+          </div>
+          <div>
+            <h3>Entreprises ({items.length})</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Nom</th>
+                  <th>Phone ID</th>
+                  <th>WhatsApp</th>
+                  <th>Type</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.name}</td>
+                    <td><span class="pill">{c.phoneNumberId || "—"}</span></td>
+                    <td>{c.whatsappNumber || "—"}</td>
+                    <td>{c.businessType || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("list"));
+    root.render(<App />);
+
+    document.getElementById("form").onsubmit = (e) => e.preventDefault(); // React form inside; noop
+  </script>
+</body>
+</html>

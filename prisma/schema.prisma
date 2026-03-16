@@ -1,0 +1,225 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  engineType = "wasm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  DELIVERED
+  CANCELLED
+}
+
+enum ConversationStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum MessageRole {
+  USER
+  BOT
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+// ============================================
+// MODELS
+// ============================================
+
+// Entreprise cliente (restaurant, boutique, salon...)
+model Company {
+  id              String    @id @default(cuid())
+  name            String
+  whatsappNumber  String    @unique
+  phoneNumberId   String    @unique
+  waAccessToken   String    // Chiffré en production
+  businessType    String?
+  settings        Json      @default("{}")
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  users           User[]
+  products        Product[]
+  customers       Customer[]
+  orders          Order[]
+  conversations   Conversation[]
+  knowledgeBase   KnowledgeBase[]
+
+  @@map("companies")
+}
+
+// Utilisateurs/admin de l'entreprise
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  role         UserRole @default(EMPLOYEE)
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("users")
+  @@index([companyId])
+}
+
+// Produits de l'entreprise
+model Product {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  description String?
+  price       Decimal  @db.Decimal(10, 2)
+  category    String?
+  isAvailable Boolean  @default(true)
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@map("products")
+  @@index([companyId])
+  @@index([category])
+}
+
+// Clients finaux (ceux qui commandent via WhatsApp)
+model Customer {
+  id         String   @id @default(cuid())
+  companyId  String
+  phone      String
+  name       String?
+  email      String?
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  orders        Order[]
+  conversations Conversation[]
+
+  @@unique([companyId, phone])
+  @@map("customers")
+  @@index([companyId])
+}
+
+// Conversations WhatsApp
+model Conversation {
+  id          String             @id @default(cuid())
+  companyId   String
+  customerId  String
+  status      ConversationStatus @default(ACTIVE)
+  startedAt   DateTime           @default(now())
+  endedAt     DateTime?
+
+  // Relations
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer  Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  orders    Order[]
+
+  @@map("conversations")
+  @@index([companyId])
+  @@index([customerId])
+  @@index([status])
+}
+
+// Messages dans une conversation
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String      @db.Text
+  waMessageId    String?     // ID du message WhatsApp
+  sentAt         DateTime    @default(now())
+
+  // Relations
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+  @@index([conversationId])
+  @@index([sentAt])
+}
+
+// Commandes
+model Order {
+  id             String      @id @default(cuid())
+  companyId      String
+  customerId     String
+  conversationId String?
+  totalAmount    Decimal     @db.Decimal(10, 2)
+  status         OrderStatus @default(PENDING)
+  notes          String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  // Relations
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
+
+  @@map("orders")
+  @@index([companyId])
+  @@index([customerId])
+  @@index([status])
+}
+
+// Articles d'une commande
+model OrderItem {
+  id         String          @id @default(cuid())
+  orderId    String
+  productId  String
+  quantity   Int
+  unitPrice  Decimal         @db.Decimal(10, 2)
+
+  // Relations
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+  @@index([orderId])
+  @@index([productId])
+}
+
+// Base de connaissances pour le RAG
+model KnowledgeBase {
+  id         String   @id @default(cuid())
+  companyId  String
+  content    String   @db.Text
+  type       String   // 'product', 'faq', 'policy', 'general'
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("knowledge_base")
+  @@index([companyId])
+  @@index([type])
+}

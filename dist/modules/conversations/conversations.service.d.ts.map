@@ -1,0 +1,1 @@
+{"version":3,"file":"conversations.service.d.ts","sourceRoot":"","sources":["../../../src/modules/conversations/conversations.service.ts"],"names":[],"mappings":"AAEA,qBAAa,oBAAoB;IACzB,IAAI,CAAC,SAAS,EAAE,MAAM;IAYtB,WAAW,CAAC,SAAS,EAAE,MAAM,EAAE,cAAc,EAAE,MAAM;CAW5D;AAED,eAAO,MAAM,oBAAoB,sBAA6B,CAAC"}
